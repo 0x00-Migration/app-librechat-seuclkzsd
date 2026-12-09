@@ -162,8 +162,17 @@ function viaProxy(host: string, port: number, ms = 5000): Promise<Socket> {
 
 const isLocalHost = (h: string) => h === 'localhost' || h === '::1' || /^127\./.test(h)
 
-// this machine's addresses as the page reported them (acde:network), newest report wins
-let machineAddresses: string[] = []
+// this machine's addresses as the page reported them (acde:network), newest report wins; kept in the
+// data directory, so that the next start does not have to wait for the page to report them again
+const ADDRESSES_FILE = join(DATA, 'addresses.json')
+let machineAddresses: string[] = (() => {
+  try {
+    const list = JSON.parse(readFileSync(ADDRESSES_FILE, 'utf8'))
+    return Array.isArray(list) ? list.filter((a) => typeof a === 'string').slice(0, 8) : []
+  } catch {
+    return []
+  }
+})()
 // where the relay sends connections; set by findMongo
 let relayTo: { host: string; port: number } | undefined
 let relay: ReturnType<typeof createNetServer> | undefined
@@ -445,6 +454,8 @@ function librechatEnv(): Record<string, string> {
     ALLOW_UNVERIFIED_EMAIL_LOGIN: 'true',
     // one person's own machine: nobody to ban, and a ban would lock the only user out
     BAN_VIOLATIONS: 'false',
+    // exactly one LibreChat process runs here: its scheduler may start without a shared store
+    SCHEDULES_SINGLE_PROCESS: 'true',
     // everything is on this machine; compressing would only delay the pieces of a streamed reply
     DISABLE_COMPRESSION: 'true',
     NO_INDEX: 'true',
@@ -454,9 +465,8 @@ function librechatEnv(): Record<string, string> {
     APP_TITLE: 'LibreChat',
     // the model list starts with the services of this app (the demo model first); the big providers
     // follow and ask each user for their own key, as upstream does with "user_provided"
-    ENDPOINTS: 'custom,agents,openAI,anthropic,google',
+    ENDPOINTS: 'custom,agents,openAI,google',
     OPENAI_API_KEY: 'user_provided',
-    ANTHROPIC_API_KEY: 'user_provided',
     GOOGLE_KEY: 'user_provided',
     SEARCH: meiliPort ? 'true' : 'false',
     MEILI_NO_ANALYTICS: 'true',
@@ -503,9 +513,12 @@ async function start() {
   let mongoUri: string | undefined
   for (let i = 0; !(mongoUri = await findMongo()); i++) {
     if (stopping || mine !== generation) return
-    if (state !== 'mongo') log(`MongoDB does not answer at ${redactMongoUri(settings.mongoUri)} (tried ${mongoTried.join(', ')}); waiting for it`)
-    state = 'mongo'
-    await sleep(i < 30 ? 1000 : 2000)
+    // the first tries may only fail because the page has not reported this machine's addresses yet
+    if (i >= 2) {
+      if (state !== 'mongo') log(`MongoDB does not answer at ${redactMongoUri(settings.mongoUri)} (tried ${mongoTried.join(', ')}); waiting for it`)
+      state = 'mongo'
+    }
+    await sleep(i < 2 ? 500 : i < 30 ? 1000 : 2000)
   }
   if (stopping || mine !== generation) return
   state = 'starting'
@@ -710,6 +723,10 @@ async function handleOwn(req: IncomingMessage, res: ServerResponse): Promise<voi
     }
     const list = Array.isArray(body.addresses) ? body.addresses : []
     machineAddresses = [...new Set(list.map((a) => String(a).split('/')[0].trim()).filter((a) => /^[0-9a-fA-F.:]{3,45}$/.test(a) && !isLocalHost(a)))].slice(0, 8)
+    try {
+      mkdirSync(DATA, { recursive: true })
+      writeFileSync(ADDRESSES_FILE, JSON.stringify(machineAddresses))
+    } catch {}
     return json(res, 200, { ok: true, addresses: machineAddresses })
   }
   if (path === '/acde/retry' && req.method === 'POST') {

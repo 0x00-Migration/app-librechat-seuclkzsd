@@ -116,7 +116,7 @@ export function redactMongoUri(uri: string): string {
   return uri.replace(/^(mongodb(?:\+srv)?:\/\/[^:@/]*):[^@/]*@/, '$1:***@')
 }
 
-const RESERVED = new Set(['demo', 'openai', 'azureopenai', 'google', 'anthropic', 'agents', 'assistants', 'azureassistants', 'bedrock', 'custom', 'gptplugins', 'bingai', 'chatgptbrowser'])
+const RESERVED = new Set(['demo', 'openai', 'azureopenai', 'google', 'agents', 'assistants', 'azureassistants', 'bedrock', 'custom', 'gptplugins', 'bingai', 'chatgptbrowser'])
 
 export function cleanService(value: unknown): ModelService | { error: string } {
   const v = (value || {}) as Record<string, unknown>
