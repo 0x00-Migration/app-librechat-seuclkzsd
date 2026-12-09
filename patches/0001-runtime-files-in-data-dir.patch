@@ -1,0 +1,31 @@
+diff --git a/api/config/paths.js b/api/config/paths.js
+index 165e9e6c..da96c9bd 100644
+--- a/api/config/paths.js
++++ b/api/config/paths.js
+@@ -1,14 +1,23 @@
+ const path = require('path');
+ 
++/**
++ * Where files written at run time go. Unset: the project folders, as before. Set (LIBRECHAT_DATA_DIR):
++ * uploads, generated images and avatars are kept there, so nothing is written next to the code.
++ */
++const dataDir = process.env.LIBRECHAT_DATA_DIR ? path.resolve(process.env.LIBRECHAT_DATA_DIR) : null;
++const publicPath = dataDir
++  ? path.join(dataDir, 'public')
++  : path.resolve(__dirname, '..', '..', 'client', 'public');
++
+ module.exports = {
+   root: path.resolve(__dirname, '..', '..'),
+-  uploads: path.resolve(__dirname, '..', '..', 'uploads'),
++  uploads: dataDir ? path.join(dataDir, 'uploads') : path.resolve(__dirname, '..', '..', 'uploads'),
+   clientPath: path.resolve(__dirname, '..', '..', 'client'),
+   dist: path.resolve(__dirname, '..', '..', 'client', 'dist'),
+-  publicPath: path.resolve(__dirname, '..', '..', 'client', 'public'),
++  publicPath,
+   fonts: path.resolve(__dirname, '..', '..', 'client', 'public', 'fonts'),
+   assets: path.resolve(__dirname, '..', '..', 'client', 'public', 'assets'),
+-  imageOutput: path.resolve(__dirname, '..', '..', 'client', 'public', 'images'),
++  imageOutput: path.join(publicPath, 'images'),
+   structuredTools: path.resolve(__dirname, '..', 'app', 'clients', 'tools', 'structured'),
+   pluginManifest: path.resolve(__dirname, '..', 'app', 'clients', 'tools', 'manifest.json'),
+ };

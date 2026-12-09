@@ -1,2 +1,8 @@
 node_modules/
 .acde/
+vendor/
+.cache/
+.devdata/
+# the web client, copied from vendor/ by scripts/unpack.ts
+public/*
+!public/acde-page/
