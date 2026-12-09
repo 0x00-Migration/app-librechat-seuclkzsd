@@ -67,7 +67,7 @@ function reply(messages, model) {
     parts.push(`我是随应用自带的演示模型（${model}），不联网，也不会真正思考，用来确认“发消息、流式回复、保存会话”这条路是通的。`)
     parts.push(`这是你在本会话里的第 ${turns} 条消息，内容是：“${q.slice(0, 400)}”。`)
     if (sys) parts.push(`本次对话带有系统提示（预设或自定义指令）：“${sys.slice(0, 200)}”。`)
-    parts.push('要得到真正的回答，请在左下角账号菜单里打开“模型服务”，填入一个兼容 OpenAI 接口的服务地址和密钥，然后在模型列表里选它。')
+    parts.push('要得到真正的回答，请点左下角的 ⊕ 按钮（Dopame 扩展功能）→“模型服务”，填入一个兼容 OpenAI 接口的服务地址和密钥，保存后在模型菜单里选它。')
   } else {
     if (/^(hello|hi|hey)\b/i.test(q)) parts.push('Hello!')
     if (s) parts.push(`That comes to: ${s}.`)
@@ -75,7 +75,7 @@ function reply(messages, model) {
     parts.push(`I am the demo model that ships inside this app (${model}). I work offline and I do not really think: I am here to show that sending a message, streaming a reply and saving the conversation all work.`)
     parts.push(`This is message number ${turns} from you in this conversation. You wrote: "${q.slice(0, 400)}".`)
     if (sys) parts.push(`This conversation carries a system prompt (from a preset or custom instructions): "${sys.slice(0, 200)}".`)
-    parts.push('For real answers, open "Model services" in the account menu at the bottom left, enter the address and key of an OpenAI-compatible service, then pick it in the model list.')
+    parts.push('For real answers, press the ⊕ button at the bottom left (Dopame extras) > "Model services", enter the address and key of an OpenAI-compatible service, save, then pick it in the model menu.')
   }
   return parts.join('\n\n')
 }

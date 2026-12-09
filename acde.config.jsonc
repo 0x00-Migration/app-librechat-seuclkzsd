@@ -7,12 +7,411 @@
   // The pages come from the backend: LibreChat's own web client, with LibreChat's server behind it.
   "entry": "/",
   "size": [1180, 760],
-  // network: read this machine's own addresses, to find a MongoDB that listens on one of them (see README, "服务").
-  "capabilities": { "network": true },
+  // network: read this machine's own addresses, to find a MongoDB that listens on one of them (README, "服务").
+  // fs/documents: the backup feature writes its file into Documents/LibreChat.
+  "capabilities": { "network": true, "fs": { "roots": ["documents"] } },
   "optional": ["network"],
   "services": [],
   "requests": [],
   "schemes": [],
+  // actions: what the system agent can ask of the app. Each is answered in public/acde-page/actions.js.
+  "actions": [
+    {
+      "name": "get_status",
+      "description": "Report the state of this LibreChat: whether somebody is signed in and who, the model services with their models, the presets, the most recent conversations and the conversation open in the window. Call it first; its 'next' field says what to call when nobody is signed in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "register_account",
+      "description": "Create a LibreChat account (the same as the Sign up page). After it, call sign_in with the same email and password.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name, at least 3 characters"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address; it is the sign-in name. Nothing is sent to it."
+          },
+          "password": {
+            "type": "string",
+            "description": "Password, at least 8 characters"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sign_in",
+      "description": "Sign in to LibreChat with an account's email and password, through its own sign-in page, so the window shows the chat afterwards. Fails with sign_in_failed when they are wrong, and with already_signed_in when another account is signed in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account's email address"
+          },
+          "password": {
+            "type": "string",
+            "description": "The account's password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sign_out",
+      "description": "Sign the current account out. The window reloads and shows the sign-in page after about ten seconds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_models",
+      "description": "List the model services of this LibreChat and the models of each, as the model menu shows them. 'Demo' is the built-in offline demo model (demo-echo, demo-fast), which needs no key.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "send_message",
+      "description": "Send a chat message to a model and wait for the complete reply, which streams into the window meanwhile. Starts a new conversation unless conversationId is given. Without endpoint and model it uses the preset's, else the conversation's, else the first usable service (the demo model on a fresh install). Returns the reply text and the conversationId.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The message to send"
+          },
+          "endpoint": {
+            "type": "string",
+            "description": "Model service name from list_models, for example Demo (optional)"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model name of that service from list_models, for example demo-echo (optional)"
+          },
+          "conversationId": {
+            "type": "string",
+            "description": "Continue this conversation (from list_conversations or an earlier send_message); omit to start a new one"
+          },
+          "preset": {
+            "type": "string",
+            "description": "Title of a preset to use for this message (from list_presets or create_preset): its service, model and instructions apply"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "longRunning": true
+    },
+    {
+      "name": "search_conversations",
+      "description": "Search earlier conversations and messages for words (LibreChat's search, served by the bundled Meilisearch). Returns the matching conversations and message excerpts, and shows the same search in the window.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words to look for"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most results to return (default 20)",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "list_conversations",
+      "description": "List the conversations of the signed-in account, most recently used first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "How many (default 25)",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "get_conversation",
+      "description": "Read one conversation: its title, model and its messages in order (the last 50). Name it by conversationId or by title.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "description": "The conversation's id"
+          },
+          "title": {
+            "type": "string",
+            "description": "The conversation's title, or part of it, when the id is not known"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "open_conversation",
+      "description": "Show a conversation in the window. Name it by conversationId or by title.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "description": "The conversation's id"
+          },
+          "title": {
+            "type": "string",
+            "description": "The conversation's title, or part of it, when the id is not known"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_presets",
+      "description": "List the presets of the signed-in account: title, model service, model and instructions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "create_preset",
+      "description": "Create a preset: a named set of model service, model and instructions (the same as Presets > Save as preset, then Edit). Use it afterwards by passing its title as 'preset' to send_message.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Name of the preset"
+          },
+          "endpoint": {
+            "type": "string",
+            "description": "Model service name from list_models (default: the first usable one, Demo on a fresh install)"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model name of that service (default: its first model)"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Custom instructions (system prompt) sent with every message of this preset (optional)"
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Sampling temperature (optional)",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_preset",
+      "description": "Delete a preset, named by its title.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "description": "Title of the preset to delete"
+          }
+        },
+        "required": [
+          "preset"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructive": true,
+        "toolRisk": "destructive"
+      }
+    },
+    {
+      "name": "list_model_services",
+      "description": "List the OpenAI-compatible model services that were added in this app (name, address, models; never the key).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "add_model_service",
+      "description": "Add an OpenAI-compatible model service (or replace the one with the same name), so that it appears in the model menu: LibreChat's configuration is rewritten and its server restarts, which takes about ten seconds. By default the address and key are tested first (GET <baseURL>/models) and nothing is saved when that fails.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name shown in the model menu: letters, digits, spaces, dots, dashes, underscores; at most 40 characters"
+          },
+          "baseURL": {
+            "type": "string",
+            "description": "Address of the API, for example https://api.example.com/v1"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "The service's API key (optional for services without one)"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model names to offer; empty: ask the service for its list"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "false: save without testing the connection (default true)"
+          }
+        },
+        "required": [
+          "name",
+          "baseURL"
+        ],
+        "additionalProperties": false
+      },
+      "longRunning": true
+    },
+    {
+      "name": "remove_model_service",
+      "description": "Remove a model service that was added in this app, by name. LibreChat's server restarts (about ten seconds). Conversations held with it stay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the model service to remove"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructive": true,
+        "toolRisk": "destructive"
+      },
+      "longRunning": true
+    },
+    {
+      "name": "get_usage_stats",
+      "description": "Count the signed-in account's use over the last days: conversations, messages sent, replies, tokens, replies per model and messages per day.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "number",
+            "description": "How many days back (default 30)",
+            "minimum": 1,
+            "maximum": 365
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "export_backup",
+      "description": "Write every conversation of the signed-in account into one file in the user's Documents folder (Documents/LibreChat/librechat-backup-<time>.md or .json). Returns the file's path and the counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "markdown",
+              "json"
+            ],
+            "description": "markdown (default, for reading) or json (keeps the structure)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
   "backend": {
     "entry": "src/server.ts",
     "port": 3000,

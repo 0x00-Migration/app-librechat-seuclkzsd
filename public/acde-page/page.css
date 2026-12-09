@@ -22,3 +22,43 @@
   visibility: visible !important;
   pointer-events: auto !important;
 }
+
+/* The added features: their button and dialog (panel.js). */
+#acde-panel-button { position: fixed; left: 8px; bottom: 60px; z-index: 40; width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background: rgba(128,128,128,.12); color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+#acde-panel-button:hover, #acde-panel-button:focus-visible { background: rgba(16,163,127,.25); }
+#acde-panel-button[hidden] { display: none; }
+#acde-panel { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(720px, 92vw); max-height: 86vh; padding: 0; border: 1px solid #555; border-radius: 12px; background: #fff; color: #1a1a1a; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+.dark #acde-panel { background: #212121; color: #ececec; }
+#acde-panel::backdrop { background: rgba(0,0,0,.45); }
+#acde-panel[open] { display: flex; flex-direction: column; }
+#acde-panel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 4px; }
+#acde-panel h2 { margin: 0; font-size: 17px; font-weight: 600; }
+#acde-panel [role="tablist"] { display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
+#acde-panel [role="tab"] { padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+#acde-panel [role="tab"][aria-selected="true"] { border-bottom-color: #10a37f; font-weight: 600; }
+#acde-panel .acde-body { padding: 14px 16px 16px; overflow: auto; }
+#acde-panel .acde-hint { margin: 0 0 10px; opacity: .8; }
+#acde-panel .acde-field { margin: 0 0 10px; }
+#acde-panel .acde-field label { display: block; margin-bottom: 3px; font-size: 13px; }
+#acde-panel .acde-field.inline { display: flex; align-items: center; gap: 8px; }
+#acde-panel .acde-field.inline label { margin: 0; }
+#acde-panel input, #acde-panel select { width: 100%; box-sizing: border-box; padding: 7px 9px; font: inherit; color: inherit; background: rgba(128,128,128,.1); border: 1px solid rgba(128,128,128,.45); border-radius: 6px; }
+#acde-panel select { width: auto; }
+#acde-panel button { padding: 7px 14px; font: inherit; border-radius: 6px; border: 0; background: #10a37f; color: #fff; cursor: pointer; }
+#acde-panel button.plain { background: rgba(128,128,128,.2); color: inherit; }
+#acde-panel button:disabled { opacity: .5; cursor: default; }
+#acde-panel .acde-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+#acde-panel .acde-list { list-style: none; margin: 0 0 12px; padding: 0; }
+#acde-panel .acde-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,.2); }
+#acde-panel .acde-list li span { flex: 1; overflow-wrap: anywhere; }
+#acde-panel .acde-msg { min-height: 1.5em; margin: 10px 0 0; overflow-wrap: anywhere; }
+#acde-panel .acde-msg.bad { color: #d33; }
+#acde-panel .acde-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+#acde-panel .acde-tiles dt { grid-row: 2; font-size: 12px; opacity: .75; }
+#acde-panel .acde-tiles dd { grid-row: 1; margin: 0; font-size: 22px; font-weight: 600; }
+#acde-panel .acde-bars { width: 100%; border-collapse: collapse; margin: 12px 0 0; }
+#acde-panel .acde-bars caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+#acde-panel .acde-bars th { text-align: left; font-weight: 400; padding: 2px 8px 2px 0; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+#acde-panel .acde-bars td { width: 60%; }
+#acde-panel .acde-bars .bar { display: inline-block; height: 10px; min-width: 2px; background: #10a37f; border-radius: 3px; vertical-align: middle; }
+#acde-panel .acde-bars .n { margin-left: 6px; font-variant-numeric: tabular-nums; }
