@@ -113,6 +113,10 @@
             "type": "string",
             "description": "The message to send"
           },
+          "message": {
+            "type": "string",
+            "description": "Another name for text (give one of the two)"
+          },
           "endpoint": {
             "type": "string",
             "description": "Model service name from list_models, for example Demo (optional)"
@@ -130,9 +134,7 @@
             "description": "Title of a preset to use for this message (from list_presets or create_preset): its service, model and instructions apply"
           }
         },
-        "required": [
-          "text"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "longRunning": true

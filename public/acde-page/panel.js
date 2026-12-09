@@ -32,10 +32,10 @@ function servicesTab() {
     const input = el('input', { id, name: id, autocomplete: 'off', spellcheck: 'false', ...attrs })
     return { input, row: el('div', { class: 'acde-field' }, [el('label', { for: id, text: label }), input]) }
   }
-  const name = field('acde-svc-name', L('Name (shown in the model menu)', '名称（显示在模型菜单里）'), { type: 'text', placeholder: 'My service', required: true, maxlength: '40' })
+  const name = field('acde-svc-name', L('Name in the model menu', '名称（显示在模型菜单里）'), { type: 'text', placeholder: 'My service', required: true, maxlength: '40' })
   const url = field('acde-svc-url', L('Address of the OpenAI-compatible API', '兼容 OpenAI 接口的服务地址'), { type: 'url', placeholder: 'https://api.example.com/v1', required: true })
-  const key = field('acde-svc-key', L('API key (kept in this app’s data folder; leave empty to keep the saved one)', 'API 密钥（保存在本应用的数据目录；留空则沿用已保存的）'), { type: 'password' })
-  const models = field('acde-svc-models', L('Models, separated by commas (empty: ask the service)', '模型名，用逗号分隔（留空则向服务查询）'), { type: 'text', placeholder: 'model-a, model-b' })
+  const key = field('acde-svc-key', L('API key (empty: keep the saved one)', 'API 密钥（留空则沿用已保存的）'), { type: 'password' })
+  const models = field('acde-svc-models', L('Models, comma separated (empty: ask the service)', '模型名，逗号分隔（留空则向服务查询）'), { type: 'text', placeholder: 'model-a, model-b' })
   const value = () => ({ name: name.input.value.trim(), baseURL: url.input.value.trim(), apiKey: key.input.value.trim(), models: models.input.value.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean) })
   const test = el('button', { type: 'button', class: 'plain', text: L('Test connection', '测试连接') })
   const save = el('button', { type: 'submit', text: L('Save and add to the model menu', '保存并加入模型菜单') })
@@ -118,7 +118,7 @@ function servicesTab() {
     [name.row, url.row, key.row, models.row, el('div', { class: 'acde-buttons' }, [test, save])],
   )
   const root = el('section', { 'aria-label': L('Model services', '模型服务') }, [
-    el('p', { class: 'acde-hint', text: L('Connect any service that speaks the OpenAI API (a hosted one, or one on your network). It appears in the model menu next to Demo.', '接入任何兼容 OpenAI 接口的模型服务（云端的，或局域网里的）。保存后它出现在模型菜单里，和 Demo 并列。') }),
+    el('p', { class: 'acde-hint', text: L('Connect any service that speaks the OpenAI API. It appears in the model menu next to Demo. The key stays in this app’s data folder.', '接入任何兼容 OpenAI 接口的模型服务，保存后它出现在模型菜单里，和 Demo 并列。密钥只保存在本应用的数据目录。') }),
     list,
     form,
     msg,

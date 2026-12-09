@@ -128,7 +128,7 @@ handle('list_models', async () => {
 })
 
 handle('send_message', async (a, call) => {
-  const text = str(a.text, 'text', { max: 20000 })
+  const text = str(a.text !== undefined && a.text !== '' ? a.text : a.message, 'text', { max: 20000 })
   const endpoint = str(a.endpoint, 'endpoint', { required: false, max: 80 })
   const model = str(a.model, 'model', { required: false, max: 200 })
   const conversationId = str(a.conversationId, 'conversationId', { required: false, max: 64 })
