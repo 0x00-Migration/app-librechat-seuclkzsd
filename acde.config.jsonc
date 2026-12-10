@@ -7,6 +7,10 @@
   // The pages come from the backend: LibreChat's own web client, with LibreChat's server behind it.
   "entry": "/",
   "size": [1180, 760],
+  // heapMb: the JS heap limit of the window. Dopame OS also sizes the memory limit of the whole app from it
+  // (page, backend and everything the backend starts): 1 GiB at the default 256, 2 GiB at 512, as measured.
+  // LibreChat's page, its server and Meilisearch together use about 900 MB, too close to 1 GiB.
+  "heapMb": 512,
   // network: read this machine's own addresses, to find a MongoDB that listens on one of them (README, "服务").
   // fs/documents: the backup feature writes its file into Documents/LibreChat.
   "capabilities": { "network": true, "fs": { "roots": ["documents"] } },

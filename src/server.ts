@@ -277,10 +277,12 @@ function prepareLoader(): string[] | undefined {
   return loader.startsWith(NIX_LD_DIR) ? [NIX_LD_DIR] : []
 }
 
-// Dopame OS gives an app (its page, this backend and everything the backend starts) 1 GiB of memory and
-// 256 threads in all. Programs size their thread pools, and with them part of their memory, by the number
-// of processors they may use; on a machine with many processors that alone would pass the limits. So each
-// child is started through taskset (util-linux) when it is there, limited to a few processors.
+// Dopame OS gives an app (its page, this backend and everything the backend starts) a memory limit that
+// follows heapMb in acde.config.jsonc (2 GiB with the 512 set there; 1 GiB by default, which this app
+// passed) and 256 threads in all. Programs size their thread pools, and with them part of their memory,
+// by the number of processors they may use; on a machine with many processors that alone would pass the
+// limits. So each child is started through taskset (util-linux) when it is there, limited to a few
+// processors, and the settings below keep each program's memory down.
 const TASKSET = (process.env.PATH || '').split(':').concat(['/run/current-system/sw/bin', '/usr/bin', '/bin']).map((d) => join(d, 'taskset')).find((f) => d_ok(f))
 function d_ok(f: string) {
   try {
@@ -367,6 +369,10 @@ async function startMeili(): Promise<number> {
   const port = await freePort()
   const env = childEnv({
     MEILI_NO_ANALYTICS: 'true',
+    // Meilisearch's allocator (mimalloc) keeps freed memory for a while by default; with this it goes
+    // back to the system at once. After indexing Chinese text (its word dictionary stays loaded) that
+    // was about 165 MB against about 105 MB in our measurements (see the note at limited())
+    MIMALLOC_PURGE_DELAY: '0',
     LD_LIBRARY_PATH: [...libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
   })
   const args = [
@@ -475,9 +481,11 @@ function librechatEnv(): Record<string, string> {
     env.MEILI_HOST = `http://127.0.0.1:${meiliPort}`
     env.MEILI_MASTER_KEY = secrets.meiliKey
   }
-  // LibreChat's server holds about 390 MB with Bun's JIT compiler and about 330 MB without it; the app
-  // has 1 GiB for everything (see limited()), and the server mostly waits for the database and the model
+  // LibreChat's server holds about 390 MB with Bun's JIT compiler and about 330 MB without it (see
+  // limited()), and it mostly waits for the database and the model
   env.BUN_JSC_useJIT = 'false'
+  // Bun's native allocations use the same allocator as Meilisearch (see startMeili): about 10 MB less
+  env.MIMALLOC_PURGE_DELAY = '0'
   // native modules of LibreChat's dependencies (sharp, canvas) need libstdc++, which on Dopame OS is in
   // the nix-ld directory that programs do not search by themselves
   const libs = existsSync(NIX_LD_DIR) ? [NIX_LD_DIR] : []
