@@ -91,7 +91,7 @@ async function freePort(): Promise<number> {
 // listens on an address of the machine (bindIp) can, through the proxy. So, in this order:
 //
 //   1. the configured address, directly
-//   2. for a local address: MongoDB's unix socket in /tmp
+//   2. for a local address: MongoDB's unix socket, in the app's data directory or in /tmp
 //   3. the configured host through the system proxy
 //   4. for a local address: each of this machine's own addresses through the system proxy (the page
 //      reads them with acde:network and hands them over; see public/acde-page/notice.js)
@@ -227,9 +227,12 @@ async function findMongo(): Promise<string | undefined> {
   if ('path' in target) return (mongoTried = tried), undefined
   const local = isLocalHost(target.host)
   if (local) {
-    const sock = `/tmp/mongodb-${target.port}.sock`
-    tried.push(sock)
-    if (existsSync(sock) && (await tcpOk({ path: sock }))) return (mongoVia = `unix socket ${sock}`), (mongoTried = tried), withSocket(uri, sock)
+    // MongoDB's socket file: in the app's data directory (the one folder the app and the machine both
+    // see on Dopame OS; mongod puts its socket there with --unixSocketPrefix), then in /tmp
+    for (const sock of [join(DATA, `mongodb-${target.port}.sock`), `/tmp/mongodb-${target.port}.sock`]) {
+      tried.push(sock)
+      if (existsSync(sock) && (await tcpOk({ path: sock }))) return (mongoVia = `unix socket ${sock}`), (mongoTried = tried), withSocket(uri, sock)
+    }
   }
   if (systemProxy()) {
     const hosts = local ? machineAddresses : [target.host]
@@ -662,6 +665,7 @@ function statusBody() {
     state,
     message: lastError,
     mongoUri: redactMongoUri(settings.mongoUri),
+    dataDir: DATA,
     mongoTried,
     mongoVia: state === 'mongo' ? '' : mongoVia,
     sandboxed: !!systemProxy(),

@@ -17,7 +17,7 @@
         seconds: ' 秒',
         mongoTitle: '连不上 MongoDB',
         mongoText: 'LibreChat 把账号和会话存在 MongoDB 里。MongoDB 不随本应用打包，需要先在本机安装并启动（MongoDB 社区版 6.0 及以上，mongod 服务）。连上后本页会自动继续，不用重开应用。',
-        mongoBoxed: 'Dopame OS 让应用在自己的网络里运行：应用访问不到本机的 127.0.0.1，只能经系统代理访问本机的网卡地址。如果 MongoDB 已经在运行，请让它也监听本机地址：在 mongod.conf 里把 net.bindIp 设为 0.0.0.0（或加上本机 IP），或用 mongod --bind_ip_all 启动，然后重启 mongod。',
+        mongoBoxed: 'Dopame OS 让应用在自己的网络里运行：应用访问不到本机的 127.0.0.1。如果 MongoDB 已经在运行，请用下面任一种方式让应用够得着它，然后重启 mongod（本页会自动继续）：\n① 把 MongoDB 的套接字文件放进本应用的数据目录（不对网络开放，推荐；要用登录桌面的同一个账号运行 mongod）：\n   mongod --unixSocketPrefix {DATA} …（或 mongod.conf：net.unixDomainSocket.pathPrefix）\n② 让 MongoDB 也监听本机网卡地址：mongod --bind_ip_all …（或 mongod.conf：net.bindIp: 0.0.0.0）',
         mongoTried: '已尝试：',
         mongoUsing: '当前连接地址：',
         mongoLabel: 'MongoDB 连接地址',
@@ -33,7 +33,7 @@
         seconds: ' s',
         mongoTitle: 'MongoDB cannot be reached',
         mongoText: 'LibreChat keeps accounts and conversations in MongoDB. MongoDB is not part of this app: install and start it on this machine first (MongoDB Community 6.0 or later, the mongod service). This page goes on by itself once it answers; the app need not be reopened.',
-        mongoBoxed: 'Dopame OS runs an app in a network of its own: the app cannot reach this machine\'s 127.0.0.1, only the machine\'s own network addresses, through the system proxy. If MongoDB is already running, let it listen on the machine\'s address too: set net.bindIp to 0.0.0.0 (or add the machine\'s IP) in mongod.conf, or start mongod with --bind_ip_all, then restart mongod.',
+        mongoBoxed: 'Dopame OS runs an app in a network of its own: the app cannot reach this machine\'s 127.0.0.1. If MongoDB is already running, make it reachable in one of these ways and restart mongod (this page goes on by itself):\n1. Put MongoDB\'s socket file into this app\'s data folder (nothing opens to the network; recommended; run mongod as the account that is logged in to the desktop):\n   mongod --unixSocketPrefix {DATA} ... (or in mongod.conf: net.unixDomainSocket.pathPrefix)\n2. Let MongoDB listen on the machine\'s network address too: mongod --bind_ip_all ... (or in mongod.conf: net.bindIp: 0.0.0.0)',
         mongoTried: 'Tried: ',
         mongoUsing: 'Address in use: ',
         mongoLabel: 'MongoDB address',
@@ -158,7 +158,7 @@
           title.textContent = t.mongoTitle
           detail.textContent =
             t.mongoText +
-            (s.sandboxed ? '\n\n' + t.mongoBoxed : '') +
+            (s.sandboxed ? '\n\n' + t.mongoBoxed.replace('{DATA}', s.dataDir || '') : '') +
             '\n\n' + t.mongoUsing + (s.mongoUri || '') +
             (s.mongoTried && s.mongoTried.length ? '\n' + t.mongoTried + s.mongoTried.join('、') : '')
           form.style.display = 'block'
