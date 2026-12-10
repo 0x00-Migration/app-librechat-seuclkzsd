@@ -159,7 +159,13 @@ export function refresh(keys) {
   if (!c) return false
   try {
     if (!keys) c.invalidateQueries()
-    else for (const k of keys) c.invalidateQueries({ queryKey: [k] })
+    else
+      for (const k of keys) {
+        c.invalidateQueries({ queryKey: [k] })
+        // a list nobody is looking at right now (the presets menu while it is closed) is only marked
+        // as old by that, and LibreChat does not fetch such a list again when the menu opens: fetch it now
+        Promise.resolve(c.refetchQueries({ queryKey: [k], type: 'inactive' })).catch(() => {})
+      }
     return true
   } catch {
     return false
