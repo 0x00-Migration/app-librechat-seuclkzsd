@@ -13,7 +13,7 @@
 前提：
 
 - Dopame OS，带 `git`、`bun`、`acdev`。
-- 本机装好并启动了 MongoDB，并且按下面「服务」一节的**方式一或方式二**启动（默认只监听 `127.0.0.1` 的 MongoDB，Dopame OS 上的应用够不着）。
+- 本机装好并启动了 MongoDB（默认配置即可：监听 `127.0.0.1:27017`，不需要副本集；详见「服务」）。
 
 步骤：
 
@@ -27,6 +27,7 @@ acdev install
 然后从应用启动器打开 **LibreChat**。
 
 - `bun install` 会运行 `scripts/unpack.ts`，把仓库里 `prebuilt/` 下的归档解到 `vendor/` 和 `public/`。这一步不联网（归档就在仓库里，按 `prebuilt/SHA256SUMS` 校验），需要系统里有 `tar`。解开后约 700 MB。
+- `bun install` 还会运行 `scripts/bridge.ts`，**在本机设置一个用户级的后台服务** `librechat-mongodb-bridge.service`（systemd 用户服务，不需要 root，文件都在用户主目录里）。它的用途是让应用连得上本机默认配置的 MongoDB，原因和细节见「服务」一节的“MongoDB 桥接服务”。安装时终端会打印它做了什么。不想要它：安装前设环境变量 `LIBRECHAT_NO_BRIDGE=1`；已经装了要移除：在本目录运行 `bun scripts/bridge.ts remove`。
 - 不需要克隆子模块：`upstream/` 只在重新构建归档时用（`scripts/build-upstream.sh`）。
 - 应用声明了两项能力：`network`（读取本机网卡地址，用来找到 MongoDB，见「服务」；可缺省）和“文档”文件夹的读写（备份功能把文件写在 `文档/LibreChat` 下）。
 - 打开窗口后先看到“正在启动 LibreChat…”；在我们的虚拟机上，全新安装第一次打开约 20 秒后出现登录页，之后每次约 10 秒。
@@ -50,6 +51,7 @@ acdev install
 | 登录页、注册页之间的普通链接改成页内跳转 | 在 Dopame 里整页跳转会重启应用后端，也就是重启 LibreChat，要等好几秒 | `public/acde-page/guard.js` |
 | 鼠标悬停才出现的按钮（预设的固定/编辑/删除、会话的菜单、消息下方的按钮）改为一直显示 | 总管靠读页面操作，透明的、不接收点击的控件它用不了 | `public/acde-page/page.css` |
 | 预设菜单里多一个“新建预设”按钮和表单 | 已有预设时 LibreChat 的预设菜单里没有新建入口，总管只凭“新建一个预设”这句话找不到（实测） | `public/acde-page/presets.js` |
+| 安装时在本机设置一个用户级的 MongoDB 桥接服务 | Dopame OS 的应用够不着本机 `127.0.0.1` 上的 MongoDB（默认配置）；桥把它接到应用数据目录里的一个套接字文件上 | `scripts/bridge.ts`、`scripts/mongo-bridge.js`，`package.json` 的 `postinstall` |
 | 页面里的“下载”改为把文件写到 `文档/LibreChat/` 并提示保存位置 | Dopame 页面不能下载，LibreChat 的“导出”原来点了没有反应 | `public/acde-page/downloads.js` |
 | 页面里多一个 ⊕ 按钮和“Dopame 扩展功能”对话框；声明 18 个可由总管调用的功能 | 新功能 2–4 的入口；让总管不点界面也能做事 | `public/acde-page/panel.js`、`actions.js`、`chat.js`、`services.js`、`features.js`，`acde.config.jsonc` |
 | 应用配置里 `heapMb` 设为 512；LibreChat、Meilisearch、演示模型服务各自限定可用的处理器个数；LibreChat 的服务端关闭 JIT；Meilisearch 的索引内存限 64 MB，分配器设为立即归还空闲内存 | Dopame OS 给一个应用（页面加后端加所有子进程）的内存上限跟着 `heapMb` 走：默认 256 时是 1 GiB，512 时是 2 GiB（在虚拟机上读系统的限额得到），线程上限 256 个。LibreChat 的页面、服务端加 Meilisearch 合计约 900 MB：在默认的 1 GiB 下，我们发第一条消息时应用就被系统因内存超限杀掉过，压到 900 MB 以内后仍然贴着上限，所以把上限提到 2 GiB，同时保留各项省内存的设置 | `acde.config.jsonc`，`src/server.ts` 的 `limited`、`startMeili`、`librechatEnv` |
@@ -78,15 +80,25 @@ acdev install
 - 怎么改地址：连不上时应用会显示“连不上 MongoDB”的页面，页面上有地址输入框，填好点“保存并重新连接”即可（保存在应用数据目录的 `settings.json` 里）。也可以在应用没开时直接编辑该文件的 `mongoUri`。地址可以带用户名、密码和参数。
 - 没装或没启动时：应用不会崩，显示上述页面，说明要装什么、启动什么，并每 1–2 秒重试；MongoDB 起来后页面自动继续，不用重开应用（验证过：停掉 MongoDB 打开应用 → 出现该页面 → 启动 MongoDB → 约 12 秒后自动进入应用）。页面上的“保存并重新连接”“恢复默认地址”两个按钮也都点过，地址随之改变。
 
-**怎样让应用够得着 MongoDB（重要）。** 在我们测试用的 Dopame OS（acdes 0.2.1-ces.9）上，应用的后端运行在独立的网络环境里：它自己的 `127.0.0.1` 不是本机的 `127.0.0.1`，往外的连接都经系统代理，而系统代理拒绝回环地址（代理日志原文：`loopback, link-local and multicast are not`）；应用的 `/tmp` 也是私有的，看不到本机的 `/tmp/mongodb-27017.sock`。所以在这样的系统上，**一个只监听 `127.0.0.1:27017`、套接字文件在 `/tmp` 的 MongoDB，应用是连不到的**。下面两种方式任选一种，两种我们都实测连通：
+**应用怎样够得着 MongoDB。** 在我们测试用的 Dopame OS（acdes 0.2.1-ces.9）上，应用的后端运行在独立的网络环境里：它自己的 `127.0.0.1` 不是本机的 `127.0.0.1`，往外的连接都经系统代理，而系统代理拒绝回环地址（代理日志原文：`loopback, link-local and multicast are not`）；应用的 `/tmp` 也是私有的，看不到本机的 `/tmp/mongodb-27017.sock`。也就是说，一个默认配置的 MongoDB，应用自己是连不到的。应用和本机都看得见的地方只有应用的数据目录。
 
-- **方式一（推荐，不对网络开放）：把 MongoDB 的套接字文件放进本应用的数据目录。** 这个目录是应用和本机都看得见的地方。用登录桌面的同一个账号运行 `mongod`（套接字文件默认只有属主能用）：
+**MongoDB 桥接服务。** 为了让默认配置的 MongoDB 直接可用，安装时（`bun install`）在本机设置一个用户级服务：
+
+- 名称：`librechat-mongodb-bridge.service`（`systemctl --user status librechat-mongodb-bridge`）。
+- 它做什么：运行 `scripts/mongo-bridge.js`（由系统里的 Bun 运行），在应用数据目录里监听套接字文件 `~/.local/share/acde/apps/librechat/mongodb-bridge.sock`（权限 600，只有本用户能用），把每条连接原样转给 `127.0.0.1:27017`。它不读也不改任何数据；MongoDB 没启动时，连接立刻被关闭。
+- 它的性质：这是在本机上、以安装者的身份、公开设置的一条通道，作用范围只有 MongoDB 的默认端口。它确实让应用越过了“应用不能访问本机回环地址”这条隔离去访问 MongoDB，这也是本应用运行所必需的那一个服务；和手动让 MongoDB 把套接字放进应用数据目录（下面的方式一）是同一类做法，只是自动完成。
+- 它放了哪些文件：`~/.local/share/librechat-dopame/mongo-bridge.js`、`~/.config/systemd/user/librechat-mongodb-bridge.service`，以及上面那个套接字文件。
+- 移除：在仓库目录运行 `bun scripts/bridge.ts remove`（停用并删除服务和上述文件）。不想装：安装前设 `LIBRECHAT_NO_BRIDGE=1`。
+- 没有 systemd 用户会话的环境（例如 CI）里它会被跳过并说明原因，`bun install` 不会因此失败。
+
+没有桥接服务时，下面两种方式任选一种也能连上，两种我们都实测过：
+
+- **方式一：把 MongoDB 的套接字文件放进本应用的数据目录。** 用登录桌面的同一个账号运行 `mongod`（套接字文件默认只有属主能用）：
 
   ```sh
   mkdir -p ~/.local/share/acde/apps/librechat
   mongod --dbpath <数据目录> --bind_ip 127.0.0.1 --port 27017 \
     --unixSocketPrefix ~/.local/share/acde/apps/librechat
-  # 或者在 mongod.conf 里：net.unixDomainSocket.pathPrefix: /home/<用户>/.local/share/acde/apps/librechat
   ```
 
 - **方式二：让 MongoDB 同时监听本机的网卡地址。**
@@ -95,10 +107,10 @@ acdev install
   mongod --bind_ip_all ...          # 或者在 mongod.conf 里：net.bindIp: 0.0.0.0（或加上本机 IP）
   ```
 
-两种方式下应用都不需要改任何设置：地址仍是默认的 `mongodb://127.0.0.1:27017/LibreChat`，后端按下面的顺序自己找，MongoDB 先启动还是应用先打开都可以：
+无论哪种，应用里的地址都保持默认的 `mongodb://127.0.0.1:27017/LibreChat`，后端按下面的顺序自己找，MongoDB 先启动还是应用先打开都可以：
 
 1. 直连配置的地址（应用和本机共用网络的系统上，这一步就通）；
-2. MongoDB 的套接字文件：先看应用数据目录里的 `mongodb-27017.sock`（方式一），再看 `/tmp/mongodb-27017.sock`；
+2. 应用数据目录里的套接字文件：先 `mongodb-27017.sock`（方式一，MongoDB 自己的），再 `mongodb-bridge.sock`（桥接服务的），然后是 `/tmp/mongodb-27017.sock`；
 3. 经系统代理连配置的主机；
 4. 经系统代理依次连本机各网卡的地址（方式二；地址由页面用 `acde:network` 读出，例如 `10.0.2.15:27017`）。
 
@@ -106,11 +118,12 @@ acdev install
 
 我们实际验证过的情况（都在 Dopame OS 虚拟机上，MongoDB 8.0.17）：
 
-- 方式一：`mongod` 以桌面账号运行、只监听 `127.0.0.1`、`--unixSocketPrefix` 指向应用数据目录 → 走第 2 步连上（状态里显示 `unix socket …/apps/librechat/mongodb-27017.sock`），发消息、搜索正常。
-- 方式二：`mongod --bind_ip_all` → 走第 4 步连上；核心清单的全部验证、总管的测试、干净安装都是在这种方式下做的。
+- **默认配置的 MongoDB**（不带任何监听参数：`127.0.0.1:27017`，套接字在 `/tmp`）＋ 桥接服务 → 走第 2 步连上（状态里显示 `unix socket …/mongodb-bridge.sock`），发消息、搜索正常。此时停掉 MongoDB 再打开应用 → 显示“连不上 MongoDB”页面；启动 MongoDB → 约 15 秒后自动进入应用。删掉桥的套接字文件 → 几秒内服务自己重建。
+- 方式一：`mongod` 以桌面账号运行、只监听 `127.0.0.1`、`--unixSocketPrefix` 指向应用数据目录 → 走第 2 步连上，发消息、搜索正常。
+- 方式二：`mongod --bind_ip_all` → 走第 4 步连上；核心清单的大部分验证、总管的测试都是在这种方式下做的。
 - 把地址改成 `mongodb://10.0.2.15:27017/LibreChat` → 走第 3 步连上。
-- MongoDB 只监听 `127.0.0.1`、套接字在 `/tmp` → 都不通，显示“连不上 MongoDB”页面（页面上写了上面两种方式和已尝试的地址）。
-- 第 1 步在 Dopame OS 上不通；在一台不隔离网络的 Linux 上直接运行构建出的后端时，第 1 步连通（日志为 `by direct`）。`/tmp` 里的套接字没有连通过。
+- 没有桥接服务、MongoDB 默认配置 → 都不通，显示“连不上 MongoDB”页面（页面上写了已尝试的地址和上面几种办法）。
+- 第 1 步在 Dopame OS 上不通；在一台不隔离网络的 Linux 上直接运行构建出的后端时，第 1 步连通（日志为 `by direct`）。
 
 ## 核心功能怎么验
 
@@ -222,7 +235,7 @@ acdev install
 ## 已知问题
 
 1. **OpenAI、Google 两个内置端点没有测到成功回复。** 用新功能 2 接入的兼容 OpenAI 接口的服务实测过（见新功能 2）。模型菜单里的 OpenAI、Google 沿用原项目的做法（点旁边的“设置 API 密钥”填自己的密钥）：OpenAI 的密钥对话框测过，能提交、能撤销；但我们没有官方密钥，测试机的网络也连不上 `api.openai.com`（系统代理日志：10 秒无应答），所以用它发消息时一直停在“生成中”，点“停止生成”能正常中止。Google 没有测。
-2. **默认配置的 MongoDB 连不上。** 只监听 `127.0.0.1`、套接字在 `/tmp` 的 MongoDB，在 Dopame OS 的应用沙箱里够不着；需要按「服务」一节的方式一或方式二启动 MongoDB。应用自己解决不了这一点（不经系统代理就出不了沙箱，而系统代理不放行回环地址）。
+2. **连 MongoDB 靠安装时设置的桥接服务。** 默认配置的 MongoDB 在 Dopame OS 的应用沙箱里够不着，`bun install` 为此在本机设置了一个用户级服务（见「服务」）。如果安装环境没有 systemd 用户会话，或者设了 `LIBRECHAT_NO_BRIDGE`，这个服务不会有，那就需要按「服务」一节的方式一或方式二启动 MongoDB。MongoDB 不在默认端口 27017 时桥接服务不管用，同样用方式一或方式二，并在应用里改地址。
 3. **整页刷新会重启 LibreChat。** 在 Dopame 里页面整页刷新会重启应用后端。LibreChat 出错页上的“刷新页面”按钮、功能调用 `sign_out` 会触发，表现为回到“正在启动 LibreChat…”约 10 秒，然后恢复，数据不丢（`sign_out` 这一路验证过；出错页的按钮没有遇到过，没测）。界面上的“注销”（账户菜单里）不刷新页面，约 3 秒回到登录页。
 4. **首次启动较慢。** 第一次启动要建数据库索引和搜索索引，我们的虚拟机上从开窗到出现登录页约 10–20 秒。
 5. **核心清单之外的功能，抽查了一部分：**

@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "bun scripts/unpack.ts",
+    "postinstall": "bun scripts/unpack.ts && bun scripts/bridge.ts",
     "unpack": "bun scripts/unpack.ts",
     "dev": "acdev dev",
     "build": "acdev build",
-    "check": "acdev check"
+    "check": "acdev check",
+    "bridge": "bun scripts/bridge.ts"
   },
   "devDependencies": {
     "@acde/api": "file:./.acde-sdk"

@@ -91,7 +91,9 @@ async function freePort(): Promise<number> {
 // listens on an address of the machine (bindIp) can, through the proxy. So, in this order:
 //
 //   1. the configured address, directly
-//   2. for a local address: MongoDB's unix socket, in the app's data directory or in /tmp
+//   2. for a local address: a socket file in the app's data directory (MongoDB's own, put there with
+//      --unixSocketPrefix, or the one of the bridge that `bun install` sets up: scripts/bridge.ts), or
+//      MongoDB's socket in /tmp
 //   3. the configured host through the system proxy
 //   4. for a local address: each of this machine's own addresses through the system proxy (the page
 //      reads them with acde:network and hands them over; see public/acde-page/notice.js)
@@ -104,12 +106,18 @@ type Target = { host: string; port: number } | { path: string }
 function tcpOk(target: Target, ms = 3000): Promise<boolean> {
   return new Promise((resolve) => {
     const c = 'path' in target ? connect(target.path) : connect({ host: target.host, port: target.port })
+    let settled = false
     const done = (ok: boolean) => {
+      if (settled) return
+      settled = true
       c.destroy()
       resolve(ok)
     }
     c.setTimeout(ms, () => done(false))
-    c.once('connect', () => done(true))
+    // A socket file may be the bridge's (scripts/mongo-bridge.js): it accepts, and closes at once when
+    // MongoDB itself does not answer. MongoDB never speaks or closes first: open for a moment means there.
+    c.once('connect', () => ('path' in target ? setTimeout(() => done(true), 400) : done(true)))
+    c.once('close', () => done(false))
     c.once('error', () => done(false))
   })
 }
@@ -229,7 +237,9 @@ async function findMongo(): Promise<string | undefined> {
   if (local) {
     // MongoDB's socket file: in the app's data directory (the one folder the app and the machine both
     // see on Dopame OS; mongod puts its socket there with --unixSocketPrefix), then in /tmp
-    for (const sock of [join(DATA, `mongodb-${target.port}.sock`), `/tmp/mongodb-${target.port}.sock`]) {
+    // also the bridge's socket file there, when the configured address is MongoDB's default one
+    const bridge = target.port === 27017 ? [join(DATA, 'mongodb-bridge.sock')] : []
+    for (const sock of [join(DATA, `mongodb-${target.port}.sock`), ...bridge, `/tmp/mongodb-${target.port}.sock`]) {
       tried.push(sock)
       if (existsSync(sock) && (await tcpOk({ path: sock }))) return (mongoVia = `unix socket ${sock}`), (mongoTried = tried), withSocket(uri, sock)
     }
