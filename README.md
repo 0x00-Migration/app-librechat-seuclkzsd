@@ -57,7 +57,7 @@ acdev install
 | 安装时在本机设置一个用户级的 MongoDB 桥接服务 | Dopame OS 的应用够不着本机 `127.0.0.1` 上的 MongoDB（默认配置）；桥把它接到应用数据目录里的一个套接字文件上 | `scripts/bridge.ts`、`scripts/mongo-bridge.js`，`package.json` 的 `postinstall` |
 | 页面里的“下载”改为把文件写到 `文档/LibreChat/` 并提示保存位置 | Dopame 页面不能下载，LibreChat 的“导出”原来点了没有反应 | `public/acde-page/downloads.js` |
 | 页面里多一个 ⊕ 按钮和“Dopame 扩展功能”对话框（含“打开链接”）；声明 18 个可由总管调用的功能 | 新功能 2–4 的入口；窗口没有地址栏，LibreChat 生成的共享链接要有地方打开；让总管不点界面也能做事 | `public/acde-page/panel.js`、`actions.js`、`chat.js`、`services.js`、`features.js`，`acde.config.jsonc` |
-| 应用配置里 `heapMb` 设为 512；LibreChat、Meilisearch、演示模型服务各自限定可用的处理器个数；LibreChat 的服务端关闭 JIT；Meilisearch 的索引内存限 64 MB，分配器设为立即归还空闲内存 | Dopame OS 给一个应用（页面加后端加所有子进程）的内存上限跟着 `heapMb` 走：默认 256 时是 1 GiB，512 时是 2 GiB（在虚拟机上读系统的限额得到），线程上限 256 个。LibreChat 的页面、服务端加 Meilisearch 合计约 900 MB：在默认的 1 GiB 下，我们发第一条消息时应用就被系统因内存超限杀掉过，压到 900 MB 以内后仍然贴着上限，所以把上限提到 2 GiB，同时保留各项省内存的设置 | `acde.config.jsonc`，`src/server.ts` 的 `limited`、`startMeili`、`librechatEnv` |
+| 应用配置里 `heapMb` 设为 512；LibreChat、Meilisearch、演示模型服务各自限定可用的处理器个数；LibreChat 的服务端关闭 JIT；Meilisearch 的索引内存限 64 MB，分配器设为立即归还空闲内存 | Dopame OS 给一个应用（页面加后端加所有子进程）的内存上限是 `heapMb` 的 4 倍（主办方的说明；我们在虚拟机上读到的限额与之相符：默认 256 时 1 GiB，512 时 2 GiB），线程上限 256 个。LibreChat 的页面、服务端加 Meilisearch 合计约 900 MB：在默认的 1 GiB 下，我们发第一条消息时应用就被系统因内存超限杀掉过，压到 900 MB 以内后仍然贴着上限，所以把上限提到 2 GiB，同时保留各项省内存的设置 | `acde.config.jsonc`，`src/server.ts` 的 `limited`、`startMeili`、`librechatEnv` |
 | Meilisearch 可执行文件里的动态加载器路径在解包时改写，启动时指向系统实际的加载器；给 LibreChat 的原生模块补上系统库目录 | Dopame OS 的应用沙箱里没有 `/lib64/ld-linux-x86-64.so.2`，`libstdc++` 也不在默认搜索路径上 | `scripts/unpack.ts` 的 `patchLoader`，`src/server.ts` 的 `prepareLoader` |
 
 没有改动的：LibreChat 的界面代码、服务端业务逻辑、数据库结构。
@@ -201,6 +201,32 @@ acdev install
 | `list_model_services` / `add_model_service` / `remove_model_service` | 新功能 2 | — |
 | `get_usage_stats` | 新功能 3 | — |
 | `export_backup` | 新功能 4 | — |
+
+**每个功能的测试数据和预期结果。** 用 `acdev action librechat <功能> '<参数>'` 调用，或交给总管；从全新安装开始，按表里的顺序做。下面的参数和结果都是我们实际用过、看到过的（会话标题、ID、时间因次而异）。
+
+| 核心任务 | 功能 | 测试数据（参数） | 预期结果 |
+| --- | --- | --- | --- |
+| — | `get_status` | `{}` | 未登录时：`signedIn: false`，`next` 提示先 `register_account` / `sign_in`。登录后：`signedIn: true`、`user`、`modelServices`（含 `Demo` 及 `demo-echo`、`demo-fast`）、`presets`、`recentConversations` |
+| 1 注册登录 | `register_account` | `name`: `Test User`；`email`: `tester@example.com`；`password`: 自拟，至少 8 位 | `registered: true`，`next` 提示调用 `sign_in` |
+| 1 注册登录 | `sign_in` | `email`: `tester@example.com`；`password`: 注册时用的那个 | `signedIn: true`，`user` 为该账号；窗口从登录页进入对话界面。密码错时返回错误 `sign_in_failed` |
+| 2 选模型发消息 | `list_models` | `{}` | `modelServices` 里有 `{"endpoint":"Demo","models":["demo-echo","demo-fast"],"needsUserKey":false}` |
+| 2 选模型发消息，回复流式出现 | `send_message` | `{"text":"帮我算 15 + 27","endpoint":"Demo","model":"demo-echo"}` | 约 4 秒后返回 `reply`（含 `15 + 27 = 42`）、`conversationId`、`title`；调用期间窗口里打开这条会话，回复一段段出现 |
+| 3 搜索找到之前的会话 | `search_conversations` | `{"query":"15 + 27"}` | `conversations` 里有上一步那条会话（标题“帮我算 15 + 27”），`messages` 里有命中的消息片段；窗口的搜索框里同时填入该词并显示结果 |
+| 3 | `list_conversations` | `{"limit":5}` | 最近的会话，每条有 `conversationId`、`title`、`endpoint`、`model` |
+| 3 | `get_conversation` | `{"title":"帮我算"}` | 该会话的消息：一条 `from: "user"`（原话），一条 `from: "assistant"`（回复全文） |
+| 3 | `open_conversation` | `{"title":"帮我算"}` | `opened` 为该会话；窗口切到这条会话 |
+| 4 新建一个预设 | `create_preset` | `{"title":"简短回答","instructions":"回答不超过二十个字"}` | `created`：`title` 为“简短回答”，`endpoint` 为 `Demo`，`model` 为 `demo-echo`，`instructions` 为所给指令；界面的“预设”菜单里出现它 |
+| 4 用它对话 | `send_message` | `{"text":"介绍一下长城","preset":"简短回答"}` | `preset: "简短回答"`；`reply` 里有“本次对话带有系统提示（预设或自定义指令）：‘回答不超过二十个字’” |
+| 4 | `list_presets` | `{}` | 含“简短回答”，带 `endpoint`、`model`、`instructions` |
+| 4（会删改数据） | `delete_preset` | `{"preset":"简短回答"}` | 系统弹确认框；点“允许”后返回 `deleted: "简短回答"`，预设列表里没有它了 |
+| 1 | `sign_out` | `{}` | `signedIn: false`；窗口约十秒后回到登录页 |
+| 新功能 2 | `add_model_service` | `{"name":"My service","baseURL":"<兼容 OpenAI 接口的地址>/v1","apiKey":"<密钥>"}` | 先测试连接；通过则返回 `saved` 和 `modelsOffered`，约十秒后 `list_models` 里多出 `My service`。地址连不上时返回错误 `service_unreachable`，不保存 |
+| 新功能 2 | `list_model_services` | `{}` | 已添加的服务（名称、地址、模型；不含密钥） |
+| 新功能 2（会删改数据） | `remove_model_service` | `{"name":"My service"}` | 系统弹确认框；点“允许”后返回 `removed`，约二十秒后模型菜单里没有它了 |
+| 新功能 3 | `get_usage_stats` | `{"days":7}` | `conversations`、`messagesFromUser`、`replies`、`tokens`、`byModel`、`byDay`，与上面发过的消息数相符 |
+| 新功能 4 | `export_backup` | `{}` | 返回 `file`（`LibreChat/librechat-backup-<日期>-<时间>.md`）及会话数、消息数；“文档/LibreChat”里有这个文件 |
+
+标了“会删改数据”的两个功能在 `acde.config.jsonc` 里声明为 `destructive`；只读的功能声明为 `readOnly`。
 
 验证情况：
 
