@@ -64,3 +64,8 @@
 #acde-panel .acde-bars td { width: 60%; }
 #acde-panel .acde-bars .bar { display: inline-block; height: 10px; min-width: 2px; background: #10a37f; border-radius: 3px; vertical-align: middle; }
 #acde-panel .acde-bars .n { margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+/* Where a "download" went (downloads.js). */
+#acde-download-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147482000; max-width: 80vw; padding: 9px 16px; border-radius: 8px; background: #10a37f; color: #fff; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.3); overflow-wrap: anywhere; }
+#acde-download-note.bad { background: #c0392b; }
+#acde-download-note[hidden] { display: none; }
