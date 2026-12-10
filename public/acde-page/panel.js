@@ -1,7 +1,7 @@
 // The window of the added features: a button at the bottom left of LibreChat's page opens a dialog with
 // three tabs (model services, usage statistics, backup). Native elements with names, so that a person
 // with a keyboard and the system agent can both use it.
-import { L, signedIn } from './api.js'
+import { L, go, signedIn } from './api.js'
 import { addService, listServices, removeService, testService } from './services.js'
 import { exportBackup, usageStats } from './features.js'
 
@@ -196,6 +196,35 @@ function backupTab() {
   return { root, load: () => {} }
 }
 
+// ------------------------------------------------------------------ open a link
+
+// A Dopame window has no address bar. LibreChat makes links to its own pages ("Share" gives
+// http://acde.local/share/<id>; a conversation is /c/<id>): this is where such a link is opened.
+function linkTab() {
+  const msg = el('p', { class: 'acde-msg', role: 'status', 'aria-live': 'polite' })
+  const input = el('input', { id: 'acde-link', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'http://acde.local/share/…' })
+  const open = () => {
+    const text = input.value.trim()
+    let path = ''
+    try {
+      const u = new URL(text, location.origin)
+      if (u.origin === location.origin) path = u.pathname + u.search
+    } catch {}
+    if (!/^\/(share|c)\/[A-Za-z0-9_-]{6,}/.test(path)) return say(msg, L('That is not a link to a shared page or a conversation of this LibreChat (…/share/<id> or …/c/<id>).', '这不是本应用里共享页面或会话的链接（应为 …/share/<id> 或 …/c/<id>）。'), true)
+    dialog.close()
+    go(path)
+  }
+  const root = el('section', { 'aria-label': L('Open a link', '打开链接') }, [
+    el('p', { class: 'acde-hint', text: L('The window has no address bar. Paste a link made by "Share" (http://acde.local/share/…) or a conversation link (…/c/…) to open it here. Such links only work inside this app.', '窗口没有地址栏。把“共享”生成的链接（http://acde.local/share/…）或会话链接（…/c/…）粘贴到这里打开。这类链接只在本应用里有效。') }),
+    el('form', { 'aria-label': L('Open a link', '打开链接'), style: 'display:block', onsubmit: (e) => { e.preventDefault(); open() } }, [
+      el('div', { class: 'acde-field' }, [el('label', { for: 'acde-link', text: L('Link', '链接') }), input]),
+      el('div', { class: 'acde-buttons' }, [el('button', { type: 'submit', text: L('Open', '打开') })]),
+    ]),
+    msg,
+  ])
+  return { root, load: () => input.focus() }
+}
+
 // ------------------------------------------------------------------ the dialog and its button
 
 let dialog
@@ -204,6 +233,7 @@ function build() {
     { id: 'services', label: L('Model services', '模型服务'), make: servicesTab },
     { id: 'stats', label: L('Usage statistics', '用量统计'), make: statsTab },
     { id: 'backup', label: L('Backup', '备份'), make: backupTab },
+    { id: 'link', label: L('Open link', '打开链接'), make: linkTab },
   ]
   const body = el('div', { class: 'acde-body' })
   const buttons = tabs.map((t) =>

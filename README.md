@@ -55,7 +55,7 @@ acdev install
 | 预设菜单里多一个“新建预设”按钮和表单 | 已有预设时 LibreChat 的预设菜单里没有新建入口，总管只凭“新建一个预设”这句话找不到（实测） | `public/acde-page/presets.js` |
 | 安装时在本机设置一个用户级的 MongoDB 桥接服务 | Dopame OS 的应用够不着本机 `127.0.0.1` 上的 MongoDB（默认配置）；桥把它接到应用数据目录里的一个套接字文件上 | `scripts/bridge.ts`、`scripts/mongo-bridge.js`，`package.json` 的 `postinstall` |
 | 页面里的“下载”改为把文件写到 `文档/LibreChat/` 并提示保存位置 | Dopame 页面不能下载，LibreChat 的“导出”原来点了没有反应 | `public/acde-page/downloads.js` |
-| 页面里多一个 ⊕ 按钮和“Dopame 扩展功能”对话框；声明 18 个可由总管调用的功能 | 新功能 2–4 的入口；让总管不点界面也能做事 | `public/acde-page/panel.js`、`actions.js`、`chat.js`、`services.js`、`features.js`，`acde.config.jsonc` |
+| 页面里多一个 ⊕ 按钮和“Dopame 扩展功能”对话框（含“打开链接”）；声明 18 个可由总管调用的功能 | 新功能 2–4 的入口；窗口没有地址栏，LibreChat 生成的共享链接要有地方打开；让总管不点界面也能做事 | `public/acde-page/panel.js`、`actions.js`、`chat.js`、`services.js`、`features.js`，`acde.config.jsonc` |
 | 应用配置里 `heapMb` 设为 512；LibreChat、Meilisearch、演示模型服务各自限定可用的处理器个数；LibreChat 的服务端关闭 JIT；Meilisearch 的索引内存限 64 MB，分配器设为立即归还空闲内存 | Dopame OS 给一个应用（页面加后端加所有子进程）的内存上限跟着 `heapMb` 走：默认 256 时是 1 GiB，512 时是 2 GiB（在虚拟机上读系统的限额得到），线程上限 256 个。LibreChat 的页面、服务端加 Meilisearch 合计约 900 MB：在默认的 1 GiB 下，我们发第一条消息时应用就被系统因内存超限杀掉过，压到 900 MB 以内后仍然贴着上限，所以把上限提到 2 GiB，同时保留各项省内存的设置 | `acde.config.jsonc`，`src/server.ts` 的 `limited`、`startMeili`、`librechatEnv` |
 | Meilisearch 可执行文件里的动态加载器路径在解包时改写，启动时指向系统实际的加载器；给 LibreChat 的原生模块补上系统库目录 | Dopame OS 的应用沙箱里没有 `/lib64/ld-linux-x86-64.so.2`，`libstdc++` 也不在默认搜索路径上 | `scripts/unpack.ts` 的 `patchLoader`，`src/server.ts` 的 `prepareLoader` |
 
@@ -158,7 +158,7 @@ acdev install
 
 ## 新功能
 
-原项目没有、这个 Dopame 版新加的四个功能。后三个的入口是界面左下角头像上方的 **⊕** 按钮（名字是“Dopame 扩展功能：模型服务、用量统计、备份”，登录后出现），点开是一个有三个分区的对话框。
+原项目没有、这个 Dopame 版新加的四个功能。后三个的入口是界面左下角头像上方的 **⊕** 按钮（名字是“Dopame 扩展功能：模型服务、用量统计、备份”，登录后出现），点开是一个分区的对话框（模型服务、用量统计、备份，另有一个“打开链接”分区，见「已知问题」第 5 条）。
 
 1. **自带的离线演示模型（Demo）**
    - 用途：原项目装好后必须先有某家模型服务的密钥才能发出第一条消息。这里模型菜单里多一个 **Demo** 端点（`demo-echo`、`demo-fast`），由应用自带的本地服务应答，不联网、不要密钥：会做两个数的加减乘除、报当前时间、复述收到的内容和本次对话带的系统提示，其余不会。用来在没有模型服务的机器上确认发消息、流式回复、会话保存、搜索、预设都正常。
@@ -247,7 +247,7 @@ acdev install
      - 会话的“导出”：Dopame 页面不能下载（系统日志：`page.download is not supported`），原来点了没有反应；现在适配层接住这个下载，把文件写到 `文档/LibreChat/` 下并在页面底部提示路径（导出一个会话为 Markdown 验证过；同名文件不覆盖，自动加序号，这一点没单独测）。
      - 带附件提问：一个文本文件加到消息里发给真实模型，模型答出了文件里的内容，文件保存在应用数据目录的 `librechat/uploads/` 下。
    - **附件的文件选择框没有验证成**：上面那个文件是用调试工具直接交给页面的上传控件的。在我们的虚拟机上，点“Attach and tools → 来自本地计算机”后没有弹出文件选择框，直接调用标准的 `showOpenFilePicker` 也立刻返回“用户取消”；系统日志显示是系统的文件选择服务（xdg-desktop-portal）在这台虚拟机上启动失败，与本应用无关。在文件选择服务正常的机器上是否可用，我们没有条件验证。
-   - **共享链接只在本应用里有用**：“共享”能生成链接并显示二维码，在应用里打开这个地址能看到共享页面；但地址是 `http://acde.local/share/…`，这是应用窗口内部的地址，别的机器、别的浏览器打不开。
+   - **共享链接只在本应用里有用**：“共享”能生成链接并显示二维码，但地址是 `http://acde.local/share/…`，这是应用窗口内部的地址，别的机器、别的浏览器打不开。窗口没有地址栏，所以在 ⊕“Dopame 扩展功能”里加了一个“打开链接”分区：把这样的链接（或会话链接 `…/c/<id>`）粘贴进去点“打开”，就在窗口里打开它（验证过：粘贴一个共享链接后显示了共享页面，页面上的“Continue this chat”可以回到对话；粘贴别的网址会提示不是本应用的链接）。
    - 语音：点“使用麦克风”没有任何反应，也没有报错（虚拟机没有麦克风，没法再往下测）。
    - 没测的：图片生成、代码解释器、联网搜索（这三项都要先填第三方服务的密钥；联网搜索点开后是它的密钥配置框）、MCP、邮件相关流程（找回密码）。这些功能的代码都随包带着。
 6. **内存。** 应用整体（页面 + LibreChat + Meilisearch 等）在我们的虚拟机上空闲时约 600 MB，聊过若干中文会话并搜索后约 900 MB（Meilisearch 的中文分词词典常驻内存）；应用的内存上限是 2 GiB（见「改了什么」）。很长的会话、大量会话或同时开多个窗口没有测过。搜索引擎第一次处理中文时较慢，LibreChat 的日志里出现过几条“Request Timed Out”后自动重试成功的记录（当时内存上限还是 1 GiB）。
