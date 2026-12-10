@@ -45,6 +45,7 @@ acdev install
 | 上传文件、生成的图片、头像的目录可由环境变量 `LIBRECHAT_DATA_DIR` 指定 | 原项目把它们写在代码旁边（`uploads/`、`client/public/images/`）；Dopame 应用不能往安装目录写 | `patches/0001-runtime-files-in-data-dir.patch` |
 | 后端入口不运行 LibreChat 的代码，只负责：找到 MongoDB、启动 Meilisearch、启动演示模型服务、用同一个 Bun 启动 LibreChat 的服务端，并把页面的请求转给它 | Dopame 应用的后端是一个由 Bun 运行的入口；LibreChat 的服务端原样作为子进程运行 | `src/server.ts` |
 | LibreChat 的全部配置由后端在启动时生成：密钥首次启动时随机生成并保存；站点地址为 `http://acde.local`；登录 Cookie 不带 Secure；允许未验证邮箱的账号登录（本机发不了验证邮件），关闭社交登录、封禁、响应压缩；声明只有一个进程 | 页面来源是 `http://acde.local`（不是 https，带 Secure 的 Cookie 回不来）；单机单用户不需要封禁；其余是让它在本机无人值守地跑起来 | `src/server.ts` 的 `librechatEnv`，`src/settings.ts` |
+| 放宽 LibreChat 按来源地址的限流（登录每 5 分钟 7 次、注册每小时 5 次、每分钟消息数）；Meilisearch 启动失败时重试最多 3 次 | 单机上所有请求都来自同一个人、同一个地址，默认的限流只会妨碍使用（实测：连续 10 次登录请求、7 次注册都没有被拒）；页面整页刷新后新的后端启动时，上一个 Meilisearch 可能还没关完数据库（实测：连续两次整页刷新后搜索仍可用） | `src/server.ts` 的 `librechatEnv`、`startMeili` |
 | LibreChat 写文件时的当前目录、日志目录、配置文件都指到应用数据目录 | 数据只写应用数据目录 | `src/server.ts` |
 | 网页界面的脚本、样式、字体、图片在安装时复制到 `public/`，随包成为应用自己的本地文件；`index.html` 仍由后端发出 | Dopame 的页面只从包内文件加载模块脚本，LibreChat 的界面是模块脚本构成的 | `scripts/unpack.ts` 的 `mirrorClient` |
 | 后端发出的 `index.html` 比原版多几个标签（启动提示脚本、适配层的样式和链接处理脚本），少两个标签：LibreChat 的入口脚本改由启动提示脚本在服务端就绪后再加上；Service Worker 注册去掉 | 窗口打开时 LibreChat 还没起来，页面要先有内容，界面不能对着一个还答不了话的服务端启动；Dopame 页面没有 Service Worker | `src/server.ts` 的 `indexHtml`，`public/acde-page/notice.js` |

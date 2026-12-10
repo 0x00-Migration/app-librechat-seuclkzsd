@@ -361,21 +361,37 @@ function startMock(): Promise<number> {
 
 /** Meilisearch, for LibreChat's conversation search; resolves to its port (0: search stays off). */
 async function startMeili(): Promise<number> {
+  // After a page reload the runtime starts a new backend while the Meilisearch of the one before may
+  // still be closing its database: the new one then exits at once ("database is locked"). Try again.
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const port = await startMeiliOnce()
+    if (port < 0) return 0
+    if (port || stopping) return port
+    if (attempt < 4) {
+      log(`search: starting Meilisearch again (attempt ${attempt + 1})`)
+      await sleep(1500)
+    }
+  }
+  log('search: Meilisearch did not start; conversation search is off')
+  return 0
+}
+
+async function startMeiliOnce(): Promise<number> {
   if (!existsSync(MEILI_BIN)) {
     log(`search: ${MEILI_BIN} is missing; conversation search is off`)
-    return 0
+    return -1 // not worth another try
   }
   try {
     // a package that travelled as a zip has lost the executable bit
     if (!(statSync(MEILI_BIN).mode & 0o100)) chmodSync(MEILI_BIN, 0o755)
   } catch (e) {
     log(`search: ${MEILI_BIN} is not executable (${(e as Error).message}); conversation search is off`)
-    return 0
+    return -1 // not worth another try
   }
   const libs = prepareLoader()
   if (!libs) {
     log('search: no dynamic loader found on this system; conversation search is off')
-    return 0
+    return -1 // not worth another try
   }
   const dir = join(DATA, 'meili')
   mkdirSync(dir, { recursive: true })
@@ -419,7 +435,12 @@ async function startMeili(): Promise<number> {
     if (await httpOk(port, '/health')) return port
     await sleep(200)
   }
-  log('search: Meilisearch did not answer; conversation search is off')
+  if (!failed) {
+    // running but silent: do not leave it behind
+    try {
+      child.kill('SIGKILL')
+    } catch {}
+  }
   return 0
 }
 
@@ -473,6 +494,14 @@ function librechatEnv(): Record<string, string> {
     ALLOW_UNVERIFIED_EMAIL_LOGIN: 'true',
     // one person's own machine: nobody to ban, and a ban would lock the only user out
     BAN_VIOLATIONS: 'false',
+    // LibreChat limits sign-ins, registrations and messages per client address (7 sign-ins in 5 minutes,
+    // 5 registrations an hour by default). Here every request comes from the one person at this machine
+    // and reaches LibreChat from the same address: the limits would only get in that person's way
+    LOGIN_MAX: '1000',
+    REGISTER_MAX: '1000',
+    LIMIT_MESSAGE_IP: 'false',
+    LIMIT_MESSAGE_USER: 'false',
+    LIMIT_CONCURRENT_MESSAGES: 'false',
     // exactly one LibreChat process runs here: its scheduler may start without a shared store
     SCHEDULES_SINGLE_PROCESS: 'true',
     // everything is on this machine; compressing would only delay the pieces of a streamed reply
