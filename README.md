@@ -186,13 +186,13 @@ acdev install
 
 验证情况：
 
-- 除 `delete_preset`、`remove_model_service` 外的 16 个功能，都在虚拟机上用 `acdev action librechat <功能> '<参数>' --session vm` 调用成功过，并核对了结果（例如 `export_backup` 之后在来宾的“文档/LibreChat”里看到了文件）。
+- 18 个功能都在虚拟机上用 `acdev action librechat <功能> '<参数>' --session vm` 调用成功过，并核对了结果（例如 `export_backup` 之后在来宾的“文档/LibreChat”里看到了文件）。
 - 让虚拟机里的总管用自然语言做过三次，要求它只调用功能、不点界面，三次都做成了：
   - “给演示模型发一条消息‘帮我算 15 + 27’并告诉我回复”：它调用了 `get_status`、`send_message`，答出 42。
   - “新建预设‘简短回答’→ 用它给演示模型发消息 → 搜索含‘长城’的会话”：它调用了 `list_presets`、`create_preset`、`send_message`、`search_conversations`。
   - “退出当前账号 → 注册新账号 → 登录 → 新建预设 → 用预设发消息 → 搜索”：它调用了 `sign_out`、`register_account`、`sign_in`、`create_preset`、`send_message`、`search_conversations`，每一步都成功。
   - 核心清单的四条因此都由总管用功能做成过。我们测试用的模型（经本机网关的 `deepseek-v4-flash`，验收时的模型可能不同）有一次先猜错了参数名（把 `text` 写成 `message`），被系统拒绝后查了说明再调对；之后给 `send_message` 加了 `message` 这个别名。
-- `delete_preset`、`remove_model_service` 标了“破坏性”，调用时系统会先弹确认框等人点“允许”。我们看到了确认框（内容正确：应用、功能名、风险类别），**没有点允许，所以这两个功能没有验证到执行完成**。它们对应的界面操作验证过（见「已知问题」第 8 条）。
+- `delete_preset`、`remove_model_service` 标了“破坏性”，调用时系统会先弹确认框（写明应用、功能名、风险类别），等人点“允许”。两个都验证过：点“允许”（只这一次）后，`delete_preset` 返回已删除、预设列表里少了那一条；`remove_model_service` 返回已移除，约二十秒后模型菜单里少了那个服务。不点“允许”时调用一直等待。
 - 用功能新建或删除预设后，界面上的预设列表会立刻更新（验证过新建）。
 - 应用没开时调用功能，系统会先启动应用，功能等 LibreChat 就绪后再执行：关掉应用后直接调用 `get_status`，8 秒后得到了正确的应答。
 
@@ -226,7 +226,7 @@ acdev install
    - 没测的：图片生成、语音（“使用麦克风”按钮）、智能体构建器、MCP、代码解释器、联网搜索、分享链接、导出单个会话、邮件相关流程（找回密码）。这些功能的代码都随包带着。
 6. **内存。** 应用整体（页面 + LibreChat + Meilisearch 等）在我们的虚拟机上空闲时约 600 MB，聊过若干中文会话并搜索后约 900 MB（Meilisearch 的中文分词词典常驻内存）；应用的内存上限是 2 GiB（见「改了什么」）。很长的会话、大量会话或同时开多个窗口没有测过。搜索引擎第一次处理中文时较慢，LibreChat 的日志里出现过几条“Request Timed Out”后自动重试成功的记录（当时内存上限还是 1 GiB）。
 7. 语音输入、Service Worker（离线缓存）在 Dopame 页面里不可用，相应按钮点了没有效果或不出现。
-8. **两个“破坏性”功能调用没有验证到执行完成。** `remove_model_service`、`delete_preset` 调用后停在系统的确认框，要人点“允许”，我们没有点。同样的操作在界面上验证过：扩展功能对话框里的“移除”、预设列表里的“删除”都能用。
+8. **两个“破坏性”功能调用要人确认。** `remove_model_service`、`delete_preset` 调用后停在系统的确认框，点“允许”后才执行（验证过）；总管自己不能替用户确认。同样的操作也可以在界面上做：扩展功能对话框里的“移除”、预设列表里的“删除”。
 9. **新建会话沿用上一次的设置。** 这是 LibreChat 原有的行为：用带自定义指令的预设聊过之后，点“创建新对话”，新会话仍带着那条指令，直到另选模型或预设。
 
 ## 重新构建 prebuilt/
