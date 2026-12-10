@@ -41,7 +41,7 @@ acdev install
 | --- | --- | --- |
 | 上传文件、生成的图片、头像的目录可由环境变量 `LIBRECHAT_DATA_DIR` 指定 | 原项目把它们写在代码旁边（`uploads/`、`client/public/images/`）；Dopame 应用不能往安装目录写 | `patches/0001-runtime-files-in-data-dir.patch` |
 | 后端入口不运行 LibreChat 的代码，只负责：找到 MongoDB、启动 Meilisearch、启动演示模型服务、用同一个 Bun 启动 LibreChat 的服务端，并把页面的请求转给它 | Dopame 应用的后端是一个由 Bun 运行的入口；LibreChat 的服务端原样作为子进程运行 | `src/server.ts` |
-| LibreChat 的全部配置由后端在启动时生成：密钥首次启动时随机生成并保存；站点地址为 `http://acde.local`；登录 Cookie 不带 Secure；关闭注册邮箱验证、社交登录、封禁、响应压缩；声明只有一个进程 | 页面来源是 `http://acde.local`（不是 https，带 Secure 的 Cookie 回不来）；单机单用户不需要封禁；其余是让它在本机无人值守地跑起来 | `src/server.ts` 的 `librechatEnv`，`src/settings.ts` |
+| LibreChat 的全部配置由后端在启动时生成：密钥首次启动时随机生成并保存；站点地址为 `http://acde.local`；登录 Cookie 不带 Secure；允许未验证邮箱的账号登录（本机发不了验证邮件），关闭社交登录、封禁、响应压缩；声明只有一个进程 | 页面来源是 `http://acde.local`（不是 https，带 Secure 的 Cookie 回不来）；单机单用户不需要封禁；其余是让它在本机无人值守地跑起来 | `src/server.ts` 的 `librechatEnv`，`src/settings.ts` |
 | LibreChat 写文件时的当前目录、日志目录、配置文件都指到应用数据目录 | 数据只写应用数据目录 | `src/server.ts` |
 | 网页界面的脚本、样式、字体、图片在安装时复制到 `public/`，随包成为应用自己的本地文件；`index.html` 仍由后端发出 | Dopame 的页面只从包内文件加载模块脚本，LibreChat 的界面是模块脚本构成的 | `scripts/unpack.ts` 的 `mirrorClient` |
 | 后端发出的 `index.html` 比原版多几个标签（启动提示脚本、适配层的样式和链接处理脚本），少两个标签：LibreChat 的入口脚本改由启动提示脚本在服务端就绪后再加上；Service Worker 注册去掉 | 窗口打开时 LibreChat 还没起来，页面要先有内容，界面不能对着一个还答不了话的服务端启动；Dopame 页面没有 Service Worker | `src/server.ts` 的 `indexHtml`，`public/acde-page/notice.js` |
@@ -202,7 +202,7 @@ mongod --bind_ip_all ...          # 或者在 mongod.conf 里：net.bindIp: 0.0.
 5. **没验证的功能：** 文件上传、图片生成、语音、智能体市场、MCP、代码解释器、联网搜索、多人协作、邮件相关流程（找回密码）。这些功能的代码都随包带着，但我们只验证了核心清单的四条。
 6. **内存。** 应用整体（页面 + LibreChat + Meilisearch 等）在我们的虚拟机上空闲时约 600 MB，聊过若干中文会话并搜索后约 900 MB（Meilisearch 的中文分词词典常驻内存）；应用的内存上限是 2 GiB（见「改了什么」）。很长的会话、大量会话或同时开多个窗口没有测过。搜索引擎第一次处理中文时较慢，LibreChat 的日志里出现过几条“Request Timed Out”后自动重试成功的记录（当时内存上限还是 1 GiB）。
 7. 语音输入、Service Worker（离线缓存）在 Dopame 页面里不可用，相应按钮点了没有效果或不出现。
-8. **移除模型服务、删除预设没有验证到底。** 功能调用 `remove_model_service`、`delete_preset` 停在系统的确认框（我们没有替用户点“允许”）；扩展功能对话框里的“移除”按钮也没有点过。预设的删除可以用 LibreChat 自己的界面（预设列表里的“删除”按钮），这个按钮我们同样没有点过。
+8. **移除模型服务、删除预设没有验证到底。** 功能调用 `remove_model_service`、`delete_preset` 停在系统的确认框（我们没有替用户点“允许”）；扩展功能对话框里的“移除”按钮也没有点过。它们共用的后端接口单独验证过：在开发机上直接运行构建出的后端，保存一个服务再移除，配置文件里该服务消失，LibreChat 随之重启。预设的删除可以用 LibreChat 自己的界面（预设列表里的“删除”按钮），这个按钮我们同样没有点过。
 9. **新建会话沿用上一次的设置。** 这是 LibreChat 原有的行为：用带自定义指令的预设聊过之后，点“创建新对话”，新会话仍带着那条指令，直到另选模型或预设。
 
 ## 重新构建 prebuilt/
