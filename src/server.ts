@@ -699,13 +699,6 @@ async function handleOwn(req: IncomingMessage, res: ServerResponse): Promise<voi
   const url = new URL(req.url || '/', 'http://acde.local')
   const path = url.pathname
   if (path === '/acde/status') return json(res, 200, statusBody())
-  if (path === '/acde/wait.js') {
-    // index.html loads this as a blocking script: answered when LibreChat is up, so the web client only
-    // starts when its server can answer (public/acde-page/notice.js shows what is going on meanwhile)
-    while (state !== 'ready' && !res.destroyed && !stopping) await sleep(100)
-    res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
-    return void res.end(`/* librechat: ${state} */\n`)
-  }
   if (path === '/acde/mongo' && req.method === 'POST') {
     let body: { mongoUri?: unknown }
     try {
@@ -873,8 +866,14 @@ function distFile(pathname: string): string | undefined {
 
 // LibreChat's web client is a single-page app: every route of it is the same index.html. It is sent from
 // here (not from LibreChat's server) so that the window has a page at once, while LibreChat is still
-// starting or MongoDB is missing. Three tags are added: the notice shown during start-up, the script that
-// waits for LibreChat, and the adapter's page module (names for the system agent, actions, added features).
+// starting or MongoDB is missing. Compared with the file LibreChat built:
+//   - the tag that starts the web client (its entry module) is taken out and its address kept in a <meta>:
+//     public/acde-page/notice.js adds the tag when LibreChat's server answers, so the client never
+//     starts against a server that cannot answer yet. (An earlier version held the page's parser back
+//     with a script the backend answered late; Dopame delivers no clicks to a page in that state, and
+//     the buttons of the "MongoDB cannot be reached" notice did nothing.)
+//   - the notice script and the adapter's stylesheet and link guard are added
+//   - the service worker registration is left out (Dopame pages have no service worker)
 let indexCache: { key: string; html: string } | undefined
 function indexHtml(): string | undefined {
   const file = join(DIST, 'index.html')
@@ -886,12 +885,17 @@ function indexHtml(): string | undefined {
   }
   const key = `${st.size}-${st.mtimeMs}`
   if (indexCache?.key !== key) {
+    let entry = ''
     const html = readFileSync(file, 'utf8')
-      // Dopame pages have no service worker: leave the registration out
       .replace(/<script[^>]*id="vite-plugin-pwa:register-sw"[^>]*><\/script>/, '')
-      .replace('<head>', '<head><script src="/acde-page/guard.js"></script>')
+      .replace(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>/, (_tag, src: string) => {
+        entry = src
+        return ''
+      })
+      .replace('<head>', () => `<head><meta name="acde-entry" content="${entry}"><script src="/acde-page/guard.js"></script>`)
       .replace('</head>', '<link rel="stylesheet" href="/acde-page/page.css"></head>')
-      .replace(/(<body[^>]*>)/, '$1<script src="/acde-page/notice.js"></script><script src="/acde/wait.js"></script>')
+      .replace(/(<body[^>]*>)/, '$1<script src="/acde-page/notice.js"></script>')
+    if (!entry) log('index.html has no entry module tag: the web client will not start')
     indexCache = { key, html }
   }
   return indexCache.html

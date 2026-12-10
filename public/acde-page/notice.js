@@ -1,8 +1,9 @@
 // A notice over the page while LibreChat starts, and a readable message when something it needs is missing.
 //
-// A classic script at the top of <body>, so it runs at once. The tag after it in index.html,
-// <script src="/acde/wait.js">, is answered by the backend only when LibreChat is up; until then the parser
-// waits there, so LibreChat's own scripts do not start against a server that cannot answer yet.
+// A classic script at the top of <body>, so it runs at once. The index.html the backend sends has no tag
+// for LibreChat's own entry module (its address is in <meta name="acde-entry">): this script adds the tag
+// when the backend says LibreChat's server is up, so the web client does not start against a server that
+// cannot answer yet.
 //
 // MongoDB is not part of this app (its licence does not allow that): it is installed on the machine. When
 // it does not answer, the notice says so, and lets the user point the app at another address.
@@ -113,6 +114,21 @@
   }
   reportAddresses()
 
+  // LibreChat's web client, started once
+  var started = false
+  function startClient() {
+    if (started) return
+    started = true
+    var meta = document.querySelector('meta[name="acde-entry"]')
+    var src = meta && meta.getAttribute('content')
+    if (!src) return console.error('[librechat-app] index.html names no entry module')
+    var tag = document.createElement('script')
+    tag.type = 'module'
+    tag.crossOrigin = 'anonymous'
+    tag.src = src
+    document.head.appendChild(tag)
+  }
+
   var n = 0
   var done = false
   function tick() {
@@ -122,6 +138,7 @@
       .then(function (s) {
         window.__acdeStatus = s
         if (s.state === 'ready') {
+          startClient()
           box.style.display = 'none'
           // LibreChat can be started again later (a model service was added, MongoDB went away): keep
           // watching, but slowly, and only show the notice again when it is not ready
