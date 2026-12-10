@@ -69,3 +69,21 @@
 #acde-download-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147482000; max-width: 80vw; padding: 9px 16px; border-radius: 8px; background: #10a37f; color: #fff; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.3); overflow-wrap: anywhere; }
 #acde-download-note.bad { background: #c0392b; }
 #acde-download-note[hidden] { display: none; }
+
+/* The "New preset" button in LibreChat's presets menu and its form (presets.js). */
+#acde-preset-add { display: block; width: calc(100% - 12px); margin: 6px; padding: 8px 12px; border: 1px dashed rgba(128,128,128,.6); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#acde-preset-add:hover, #acde-preset-add:focus-visible { background: rgba(16,163,127,.18); }
+.acde-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(520px, 94vw); max-height: 94vh; padding: 0; border: 1px solid #555; border-radius: 12px; background: #fff; color: #1a1a1a; font: 14px/1.5 system-ui, sans-serif; overflow: auto; }
+.dark .acde-dlg { background: #212121; color: #ececec; }
+.acde-dlg::backdrop { background: rgba(0,0,0,.45); }
+.acde-dlg header { padding: 10px 16px 0; }
+.acde-dlg h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.acde-dlg .acde-body { padding: 10px 16px 14px; }
+.acde-dlg .acde-field { margin: 0 0 8px; }
+.acde-dlg .acde-field label { display: block; margin-bottom: 2px; font-size: 12px; }
+.acde-dlg input, .acde-dlg select, .acde-dlg textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; font: inherit; color: inherit; background: rgba(128,128,128,.1); border: 1px solid rgba(128,128,128,.45); border-radius: 6px; }
+.acde-dlg button { padding: 7px 14px; font: inherit; border-radius: 6px; border: 0; background: #10a37f; color: #fff; cursor: pointer; }
+.acde-dlg button.plain { background: rgba(128,128,128,.2); color: inherit; }
+.acde-dlg .acde-buttons { display: flex; gap: 8px; margin-top: 4px; }
+.acde-dlg .acde-msg { min-height: 1.2em; margin: 6px 0 0; }
+.acde-dlg .acde-msg.bad { color: #d33; }

@@ -2,3 +2,4 @@
 import './downloads.js'
 import './actions.js'
 import './panel.js'
+import './presets.js'
